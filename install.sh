@@ -40,10 +40,15 @@ for ((i=1;i<=VER_LENGTH;i++)); do
 done
 echo ""
 echo ""
+# The user who ran the installer: sudo's SUDO_USER, else the login session's user. logname
+# alone fails without a login session (e.g. sudo from automation, SSM, CI).
+login_user() {
+  if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then echo "$SUDO_USER"; else logname; fi
+}
 OWNER=$USER
 if [ $OWNER = "root" ]
 then
-  OWNER=$(logname)
+  OWNER=$(login_user)
   echo "Running as root, but setting $OWNER as owner."
 fi
 
@@ -321,7 +326,7 @@ install_docker () {
     sudo apt-get install apt-transport-https ca-certificates curl software-properties-common -y
     sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg |  sudo apt-key add -
     sudo apt-key fingerprint 0EBFCD88
-    sudo add-apt-repository \
+    sudo add-apt-repository -y \
         "deb [arch=amd64] https://download.docker.com/linux/ubuntu \
         $(lsb_release -cs) \
         stable"
@@ -430,8 +435,8 @@ install_app_files() {
 
     sudo chmod g+w "$MERCURE_SRC/app"
     # the mercure user and running user will be in each other's groups
-    sudo usermod -aG $OWNER $(logname)
-    sudo usermod -aG $(logname) $OWNER
+    sudo usermod -aG $OWNER $(login_user)
+    sudo usermod -aG $(login_user) $OWNER
     return
   fi
 
